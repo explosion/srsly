@@ -39,12 +39,15 @@ def encode_numpy(obj):
         else:
             kind = b""
             descr = obj.dtype.str
+        # NumPy cannot expose datetime64 or timedelta64 through the buffer
+        # protocol. Their raw bytes and units are still described by dtype.str.
+        use_buffer = obj.flags["C_CONTIGUOUS"] and obj.dtype.kind not in ("M", "m")
         return {
             b"nd": True,
             b"type": descr,
             b"kind": kind,
             b"shape": obj.shape,
-            b"data": obj.data if obj.flags["C_CONTIGUOUS"] else obj.tobytes(),
+            b"data": obj.data if use_buffer else obj.tobytes(),
         }
     if isinstance(obj, (np.bool_, np.number)):
         return {b"nd": False, b"type": obj.dtype.str, b"data": obj.data}
