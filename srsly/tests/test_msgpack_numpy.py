@@ -188,6 +188,14 @@ class test_numpy_msgpack(TestCase):
         assert_array_equal(x, x_rec)
         assert_equal(x.dtype, x_rec.dtype)
 
+    def test_numpy_array_temporal(self):
+        for dtype in ("datetime64[ns]", "timedelta64[ms]"):
+            with self.subTest(dtype=dtype):
+                x = np.array([[0, 1], [-1, "NaT"]], dtype=dtype)
+                x_rec = self.encode_decode(x)
+                assert_equal(x.dtype, x_rec.dtype)
+                assert_array_equal(x, x_rec)
+
     def test_numpy_array_complex(self):
         x = (np.random.rand(5) + 1j * np.random.rand(5)).astype(np.complex128)
         x_rec = self.encode_decode(x)
