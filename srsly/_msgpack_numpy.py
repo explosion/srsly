@@ -56,7 +56,13 @@ def decode_numpy(obj):
     """
     Decoder for deserializing numpy data types.
     """
-    if b"nd" not in obj:
+    if (
+        b"nd" not in obj
+        or type(obj[b"nd"]) is not bool
+        or b"type" not in obj
+        or b"data" not in obj
+        or (obj[b"nd"] and b"shape" not in obj)
+    ):
         return obj
 
     # Crash with a clean ModuleNotFoundError if numpy is not available
