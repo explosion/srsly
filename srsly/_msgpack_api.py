@@ -77,7 +77,7 @@ def encode_complex(obj):
 
 
 def decode_complex(obj):
-    if b"complex" in obj:
+    if obj.get(b"complex") is True and b"data" in obj and len(obj) == 2:
         return complex(obj[b"data"])
     return obj
 
@@ -93,11 +93,14 @@ msgpack_decoders.register("complex", func=decode_complex)
 @contextmanager
 def _without_gc():
     """msgpack-python docs suggest disabling gc before unpacking large messages"""
-    gc.disable()
+    was_enabled = gc.isenabled()
+    if was_enabled:
+        gc.disable()
     try:
         yield
     finally:
-        gc.enable()
+        if was_enabled:
+            gc.enable()
 
 
 def msgpack_dumps(data: JSONInputBin) -> bytes:

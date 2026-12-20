@@ -1,12 +1,22 @@
 import datetime
+import gc
 from collections import namedtuple
 from pathlib import Path
 
 import pytest
 
-from .._msgpack_api import read_msgpack, write_msgpack
-from .._msgpack_api import msgpack_loads, msgpack_dumps
-from .._msgpack_api import msgpack_encoders, msgpack_decoders
+from .._msgpack_api import (
+    _without_gc,
+    decode_complex,
+    encode_complex,
+    msgpack_decoders,
+    msgpack_dumps,
+    msgpack_encoders,
+    msgpack_loads,
+    read_msgpack,
+    write_msgpack,
+)
+from .._msgpack_numpy import decode_numpy, encode_numpy
 from .util import make_tempdir
 
 
@@ -207,3 +217,58 @@ def test_msgpack_numpy_not_installed():
     except ModuleNotFoundError:
         with pytest.raises(ModuleNotFoundError, match="numpy"):
             msgpack_loads(bin)
+
+
+def test_without_gc_preserves_disabled_state():
+    was_enabled = gc.isenabled()
+    try:
+        gc.disable()
+        with _without_gc():
+            assert not gc.isenabled()
+        assert not gc.isenabled()
+
+        gc.enable()
+        with _without_gc():
+            assert not gc.isenabled()
+        assert gc.isenabled()
+    finally:
+        if was_enabled:
+            gc.enable()
+        else:
+            gc.disable()
+
+
+@pytest.mark.parametrize(
+    "obj",
+    [
+        {b"complex": False},
+        {b"complex": 123},
+        {b"complex": True, b"other": 1},
+        {b"complex": True, b"data": "(1+2j)", b"extra": 1},
+    ],
+)
+def test_decode_complex_ignores_unrelated_dicts(obj):
+    assert decode_complex(obj) is obj
+    assert decode_complex(encode_complex(1 + 2j)) == 1 + 2j
+
+
+@pytest.mark.parametrize(
+    "obj",
+    [
+        {b"nd": "hello"},
+        {b"nd": 0},
+        {b"nd": True},
+        {b"nd": True, b"type": "<f8", b"data": b"\x00" * 8},
+        {b"nd": False, b"other": 1},
+    ],
+)
+def test_decode_numpy_ignores_unrelated_dicts(obj):
+    assert decode_numpy(obj) is obj
+    try:
+        import numpy as np
+    except ModuleNotFoundError:
+        return
+    arr = np.array([1.0, 2.0], dtype=np.float64)
+    assert np.array_equal(decode_numpy(encode_numpy(arr)), arr)
+    scalar = np.float64(3.5)
+    assert decode_numpy(encode_numpy(scalar)) == scalar
