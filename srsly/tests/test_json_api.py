@@ -112,6 +112,18 @@ def test_read_jsonl_file():
     assert data[1]["test"] == 123
 
 
+@pytest.mark.parametrize("compressed", [False, True])
+def test_jsonl_rejects_lone_minus(tmp_path, compressed):
+    path = tmp_path / "numbers.jsonl"
+    reader = read_gzip_jsonl if compressed else read_jsonl
+    data = b"1\n-\n-2\n0\n"
+    path.write_bytes(gzip.compress(data) if compressed else data)
+
+    with pytest.raises(ValueError, match="Invalid JSON on line 2: -"):
+        list(reader(path))
+    assert list(reader(path, skip=True)) == [1, -2, 0]
+
+
 def test_read_jsonl_file_invalid():
     file_contents = '{"hello": world}\n{"test": 123}'
     with make_tempdir({"tmp.json": file_contents}) as temp_dir:
@@ -205,7 +217,7 @@ def test_json_loads_number_string(obj, expected):
 
 @pytest.mark.parametrize(
     "obj",
-    ["HI", "-", "-?", "?!", "THIS IS A STRING"],
+    ["HI", "-", b"-", "-?", "?!", "THIS IS A STRING"],
 )
 def test_json_loads_raises(obj):
     with pytest.raises(ValueError):
