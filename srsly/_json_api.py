@@ -36,7 +36,7 @@ def json_loads(data: Union[str, bytes]) -> JSONOutput:
     RETURNS: The deserialized Python object.
     """
     # Avoid transforming the string '-' into the int '0'
-    if data == "-":
+    if data == "-" or data == b"-":
         raise ValueError("Expected object or value")
     return ujson.loads(data)
 
@@ -204,7 +204,7 @@ def _yield_json_lines(
         if not line:
             continue
         try:
-            yield ujson.loads(line)
+            yield json_loads(line)
         except ValueError:
             if skip:
                 continue
