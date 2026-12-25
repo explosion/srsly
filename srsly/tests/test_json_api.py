@@ -236,6 +236,26 @@ def test_write_jsonl_gzip():
             assert [line.decode("utf8") for line in f.readlines()] == expected
 
 
+def test_write_jsonl_gzip_consumes_iterator_incrementally(tmp_path, monkeypatch):
+    written = []
+    original_write = gzip.GzipFile.write
+
+    def record_write(stream, data):
+        written.append(data)
+        return original_write(stream, data)
+
+    monkeypatch.setattr(gzip.GzipFile, "write", record_write)
+
+    def rows():
+        yield {"id": 1}
+        assert written == [b'{"id":1}\n']
+        yield {"id": 2}
+
+    file_path = tmp_path / "records.jsonl.gz"
+    write_gzip_jsonl(file_path, rows())
+    assert list(read_gzip_jsonl(file_path)) == [{"id": 1}, {"id": 2}]
+
+
 def test_write_jsonl_gzip_append():
     """Tests appending data to a gzipped .jsonl file."""
     data = [{"hello": "world"}, {"test": 123}]

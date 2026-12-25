@@ -118,7 +118,7 @@ def write_gzip_jsonl(
     """Create a .jsonl.gz file and dump contents.
 
     location (FilePath): The file path.
-    lines (Sequence[JSONInput]): The JSON-serializable contents of each line.
+    lines (Iterable[JSONInput]): The JSON-serializable contents of each line.
     append (bool): Whether or not to append to the location. Appending to .gz files is generally not recommended, as it
         doesn't allow the algorithm to take advantage of all data when compressing - files may hence be poorly
         compressed.
@@ -130,7 +130,7 @@ def write_gzip_jsonl(
     with gzip.open(file_path, mode=mode) as f:
         if append and append_new_line:
             f.write("\n".encode("utf-8"))
-        f.writelines([(json_dumps(line) + "\n").encode("utf-8") for line in lines])
+        f.writelines((json_dumps(line) + "\n").encode("utf-8") for line in lines)
 
 
 def read_jsonl(path: FilePath, skip: bool = False) -> Iterable[JSONOutput]:
