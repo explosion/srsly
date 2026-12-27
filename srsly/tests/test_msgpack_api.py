@@ -25,6 +25,25 @@ def test_msgpack_loads():
     assert data["test"] == 123
 
 
+@pytest.mark.parametrize(
+    "data,use_list",
+    [
+        ({1: "one", -2: {3: "three"}, b"bytes": 4}, True),
+        ({("extension", 0, 1): {42: "value"}}, False),
+    ],
+)
+@pytest.mark.parametrize("on_disk", [False, True])
+def test_msgpack_non_string_map_keys(data, use_list, on_disk, tmp_path):
+    # Integer keys are used in spaCy vocabularies and tokenizer caches;
+    # tuple keys occur in DocBin user data.
+    if on_disk:
+        path = tmp_path / "data.msg"
+        write_msgpack(path, data)
+        assert read_msgpack(path, use_list=use_list) == data
+    else:
+        assert msgpack_loads(msgpack_dumps(data), use_list=use_list) == data
+
+
 def test_read_msgpack_file():
     file_contents = b"\x81\xa5hello\xa5world"
     with make_tempdir({"tmp.msg": file_contents}, mode="wb") as temp_dir:
