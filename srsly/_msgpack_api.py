@@ -119,13 +119,19 @@ def msgpack_loads(data: bytes, use_list: bool = True) -> JSONOutputBin:
     """Deserialize msgpack bytes to a Python object.
 
     data (bytes): The data to deserialize.
-    use_list (bool): Don't use tuples instead of lists. Can make
-        deserialization slower.
+    use_list (bool): Decode MessagePack arrays as lists (True, the default)
+        or tuples (False). Use False for dictionaries with tuple keys,
+        because lists are unhashable and cannot be dictionary keys.
     RETURNS: The deserialized Python object.
     """
     with _without_gc():
         return msgpack.loads(
-            data, raw=False, use_list=use_list, object_hook=msgpack_decoders._run
+            data,
+            raw=False,
+            use_list=use_list,
+            # Preserve srsly 2's support for non-string map keys.
+            strict_map_key=False,
+            object_hook=msgpack_decoders._run,
         )
 
 
@@ -144,12 +150,18 @@ def read_msgpack(path: FilePath, use_list: bool = True) -> JSONOutputBin:
     """Load a msgpack file.
 
     location (FilePath): The file path.
-    use_list (bool): Don't use tuples instead of lists. Can make
-        deserialization slower.
+    use_list (bool): Decode MessagePack arrays as lists (True, the default)
+        or tuples (False). Use False for dictionaries with tuple keys,
+        because lists are unhashable and cannot be dictionary keys.
     RETURNS (JSONOutputBin): The loaded and deserialized content.
     """
     file_path = force_path(path)
     with file_path.open("rb") as f, _without_gc():
         return msgpack.load(
-            f, raw=False, use_list=use_list, object_hook=msgpack_decoders._run
+            f,
+            raw=False,
+            use_list=use_list,
+            # Preserve srsly 2's support for non-string map keys.
+            strict_map_key=False,
+            object_hook=msgpack_decoders._run,
         )
