@@ -33,7 +33,7 @@ def encode_numpy(obj):
     if isinstance(obj, np.ndarray):
         # If the dtype is structured, store the interface description;
         # otherwise, store the corresponding array protocol type string:
-        if obj.dtype.kind == "V":
+        if obj.dtype.fields is not None:
             kind = b"V"
             descr = obj.dtype.descr
         else:

@@ -29,6 +29,12 @@ class test_numpy_msgpack(TestCase):
         x_enc = msgpack_dumps(x)
         return msgpack_loads(x_enc)
 
+    def test_unstructured_void_array(self):
+        data = np.array([b"abcd", b"\x00xyz"], dtype="V4")
+        result = self.encode_decode(data)
+        assert result.dtype == data.dtype
+        assert_array_equal(result, data)
+
     def encode_thirdparty(self, obj):
         if isinstance(obj, ThirdParty):
             return {b"__thirdparty__": True, b"foo": obj.foo}
