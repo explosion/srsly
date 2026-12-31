@@ -308,6 +308,19 @@ def test_read_jsonl_gzip_invalid_line_message(tmp_path):
     assert str(excinfo.value) == "Invalid JSON on line 4: invalid café"
 
 
+@pytest.mark.parametrize("newline", [b"\n", b"\r\n", b"\r"])
+def test_read_jsonl_invalid_utf8(tmp_path, newline):
+    file_path = tmp_path / "data.jsonl"
+    file_path.write_bytes(
+        newline.join([b'{"id":1}', b"", b'{"text":"\xff"}', '"café"'.encode("utf8")])
+    )
+    assert list(read_jsonl(file_path, skip=True)) == [{"id": 1}, "café"]
+    rows = iter(read_jsonl(file_path))
+    assert next(rows) == {"id": 1}
+    with pytest.raises(ValueError, match="^Invalid JSON on line 3:"):
+        next(rows)
+
+
 def test_read_jsonl_invalid_line_number_after_skipped_line(tmp_path):
     # A line skipped as invalid still counts towards later line numbers
     file_path = tmp_path / "data.jsonl"

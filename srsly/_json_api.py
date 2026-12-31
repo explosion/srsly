@@ -146,7 +146,9 @@ def read_jsonl(path: FilePath, skip: bool = False) -> Iterable[JSONOutput]:
             yield line
     else:
         file_path = force_path(path)
-        with file_path.open("r", encoding="utf8") as f:
+        # Keep undecodable bytes local to their line instead of failing while
+        # the text reader buffers a whole chunk (including earlier valid rows).
+        with file_path.open("r", encoding="utf8", errors="surrogateescape") as f:
             for line in _yield_json_lines(f, skip=skip):
                 yield line
 
@@ -204,10 +206,16 @@ def _yield_json_lines(
         if not line:
             continue
         try:
+            # Strict encoding rejects escaped bytes, which ujson would
+            # otherwise accept as lone surrogates inside JSON strings.
+            if isinstance(line, str) and not line.isascii():
+                line = line.encode("utf8")
             yield ujson.loads(line)
         except ValueError:
             if skip:
                 continue
             if isinstance(line, bytes):
                 line = line.decode("utf8", errors="replace")
+            elif not line.isascii():
+                line = line.encode("utf8", errors="replace").decode("utf8")
             raise ValueError(f"Invalid JSON on line {line_no}: {line}")
