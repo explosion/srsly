@@ -39,13 +39,16 @@ def encode_numpy(obj):
         else:
             kind = b""
             descr = obj.dtype.str
-        return {
+        encoded = {
             b"nd": True,
             b"type": descr,
             b"kind": kind,
             b"shape": obj.shape,
             b"data": obj.data if obj.flags["C_CONTIGUOUS"] else obj.tobytes(),
         }
+        if obj.dtype.isalignedstruct:
+            encoded[b"aligned"] = True
+        return encoded
     if isinstance(obj, (np.bool_, np.number)):
         return {b"nd": False, b"type": obj.dtype.str, b"data": obj.data}
 
@@ -71,6 +74,21 @@ def decode_numpy(obj):
                 tuple(t.decode() if type(t) is bytes else t for t in d)
                 for d in obj[b"type"]
             ]
+            # NumPy's descriptor reader treats unnamed void fields as padding.
+            dtype = np.lib.format.descr_to_dtype(descr)
+            if obj.get(b"aligned"):
+                # The descriptor records offsets but not the alignment flag.
+                fields = [dtype.fields[name] for name in dtype.names]
+                dtype = np.dtype(
+                    {
+                        "names": dtype.names,
+                        "formats": [field[0] for field in fields],
+                        "offsets": [field[1] for field in fields],
+                        "itemsize": dtype.itemsize,
+                    },
+                    align=True,
+                )
+            descr = dtype
         else:
             descr = obj[b"type"]
         return np.frombuffer(obj[b"data"], dtype=np.dtype(descr)).reshape(obj[b"shape"])
