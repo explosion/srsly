@@ -29,6 +29,28 @@ class test_numpy_msgpack(TestCase):
         x_enc = msgpack_dumps(x)
         return msgpack_loads(x_enc)
 
+    def test_unstructured_void_array(self):
+        data = np.array([b"abcd", b"\x00xyz"], dtype="V4")
+        result = self.encode_decode(data)
+        assert result.dtype == data.dtype
+        assert_array_equal(result, data)
+
+    def test_selected_fields_preserve_padding(self):
+        data = np.array([(1, 2, 3)], dtype=[("a", "i4"), ("b", "i4"), ("c", "i4")])
+        for names in (["a", "c"], ["b"]):
+            view = data[names]
+            result = self.encode_decode(view)
+            assert result.dtype == view.dtype
+            assert_array_equal(result, view)
+
+    def test_aligned_structured_array(self):
+        dtype = np.dtype([("a", "u1"), ("c", "i4")], align=True)
+        data = np.array([(1, 3)], dtype=dtype)
+        result = self.encode_decode(data)
+        assert result.dtype == dtype
+        assert result.dtype.isalignedstruct
+        assert_array_equal(result, data)
+
     def encode_thirdparty(self, obj):
         if isinstance(obj, ThirdParty):
             return {b"__thirdparty__": True, b"foo": obj.foo}
